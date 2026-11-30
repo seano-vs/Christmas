@@ -1,33 +1,35 @@
 import { DurableObject } from "cloudflare:workers";
+import PEOPLE from "../people.json";
 
 // ---------------------------------------------------------------------------
 // The hat. One Durable Object instance holds the entire draw.
 //
 // On the first draw we secretly pre-arrange everyone into one big random loop
-// (A -> B -> C -> ... -> A). Each person "pulling a paper" just reveals their
-// slot. That guarantees: nobody gets themselves, nobody is ever left with only
-// their own name at the end, and every name is pulled exactly once.
+// (A -> B -> C -> ... -> A) where nobody is next to their partner. Each person
+// "pulling a paper" just reveals their slot. That guarantees: nobody gets
+// themselves or their partner, nobody is ever stuck at the end, and every name
+// is pulled exactly once.
 // ---------------------------------------------------------------------------
 export class Hat extends DurableObject {
-  async load(names) {
-    const sig = names.join("\u0001");
+  async load({ names, partner }) {
+    const sig = names.map((n) => `${n}>${partner[n] || ""}`).join("\u0001");
     let s = await this.ctx.storage.get("state");
     if (!s || s.sig !== sig) {
       // First run, or the list of names was edited: start a fresh hat.
-      s = { sig, pairs: makeLoop(names), drawn: {} };
+      s = { sig, pairs: makeLoop(names, partner), drawn: {} };
       await this.ctx.storage.put("state", s);
     }
     return s;
   }
 
-  async status(names) {
-    const s = await this.load(names);
+  async status(cfg) {
+    const s = await this.load(cfg);
     return { drawn: Object.keys(s.drawn) };
   }
 
-  async draw(names, name, token) {
-    const s = await this.load(names);
-    if (!names.includes(name)) return { error: "Unknown name" };
+  async draw(cfg, name, token) {
+    const s = await this.load(cfg);
+    if (!cfg.names.includes(name)) return { error: "Unknown name" };
     const prev = s.drawn[name];
     if (prev) {
       // Same phone coming back: show them their paper again.
@@ -46,12 +48,17 @@ export class Hat extends DurableObject {
   }
 }
 
-function makeLoop(names) {
+function makeLoop(names, partner = {}) {
   const a = [...names];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
-    [a[i], a[j]] = [a[j], a[i]];
+  const ok = () => a.every((n, i) => partner[n] !== a[(i + 1) % a.length]);
+  for (let tries = 0; tries < 10000; tries++) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    if (ok()) break;
   }
+  if (!ok()) throw new Error("Can't arrange the hat so nobody draws their partner");
   const pairs = {};
   a.forEach((n, i) => (pairs[n] = a[(i + 1) % a.length]));
   return pairs;
@@ -70,14 +77,21 @@ const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 function config(env) {
-  const names = [...new Set(String(env.NAMES || "").split(",").map((n) => n.trim()).filter(Boolean))];
-  return { names, title: env.TITLE || "The Hat" };
+  const people = PEOPLE.people.filter((p) => p.name && p.name.trim());
+  const names = [...new Set(people.map((p) => p.name.trim()))];
+  const partner = {}, wants = {};
+  for (const p of people) {
+    if (p.partner) partner[p.name.trim()] = p.partner.trim();
+    wants[p.name.trim()] = (p.wants || "").trim();
+  }
+  return { names, partner, wants, title: env.TITLE || "The Hat" };
 }
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    const { names, title } = config(env);
+    const cfg = config(env);
+    const { names, title, wants } = cfg;
 
     // Mounted under a sub-path (e.g. seance.sh/xmas)? Strip it so the rest of
     // the app can pretend it lives at "/". Requests without it (workers.dev) work too.
@@ -91,14 +105,15 @@ export default {
     const hat = env.HAT.get(env.HAT.idFromName("hat"));
 
     if (url.pathname === "/api/state") {
-      const { drawn } = await hat.status(names);
+      const { drawn } = await hat.status(cfg);
       return json({ title, names, drawn });
     }
 
     if (url.pathname === "/api/draw" && req.method === "POST") {
       if (names.length < 2) return json({ error: "Need at least two names in the hat." }, 400);
       const body = await req.json().catch(() => ({}));
-      const r = await hat.draw(names, String(body.name || ""), body.token ? String(body.token) : null);
+      const r = await hat.draw(cfg, String(body.name || ""), body.token ? String(body.token) : null);
+      if (r.target) r.wants = wants[r.target] || "";
       return json(r, r.error ? 409 : 200);
     }
 
@@ -111,7 +126,7 @@ export default {
     // renders a preview card; real people are bounced straight to the game.
     if (url.pathname.startsWith("/s/") || url.pathname === "/s") {
       const who = decodeURIComponent(url.pathname.slice(3)).trim();
-      const { drawn } = await hat.status(names);
+      const { drawn } = await hat.status(cfg);
       const left = names.length - drawn.length;
       const ogTitle = who ? `🎩 ${who} pulled a name from the hat!` : `🎩 ${title}`;
       const ogDesc =

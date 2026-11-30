@@ -1,0 +1,10 @@
+{
+  "people": [
+    { "name": "Sean", "partner": "Kayla", "wants": "Coffee beans, creepy hand painted art, a set of gold colored book ends, spice grinder" },
+    { "name": "Kayla", "partner": "Sean", "wants": "" },
+    { "name": "Casey", "partner": "Kevin", "wants": "A knife sharpening kit, East Fork pottery side plates, Audible gift card, Nespresso pods" },
+    { "name": "Kevin", "partner": "Casey", "wants": "Convertible 3-in-1 car seat, wireless over-ear headphones, CarPlay/Android Auto compatible backseat camera, AllTrails subscription" },
+    { "name": "Dan", "partner": "Christi", "wants": "Size 10 hiking boots, a wheelbarrow, metal fire pit" },
+    { "name": "Christi", "partner": "Dan", "wants": "A family portrait sitting, artwork for the new house, a set of solar lights for the driveway (think Costco), a red and white king sized quilt (think vintage), a teak stool for a bathroom" }
+  ]
+}

@@ -111,3 +111,10 @@ p { margin: 0 0 12px; font-size: 16px; }
   padding: 10px 16px; border-radius: 14px; max-width: calc(100% - 32px); text-align: center;
   box-shadow: 0 4px 0 var(--red-dk);
 }
+
+.wants {
+  font-size: 14px; line-height: 1.4; color: #5b4a3a;
+  background: #fbeed6; border-radius: 14px;
+  padding: 10px 14px; margin: 0 0 12px; text-align: left;
+}
+.wants b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--red); margin-bottom: 3px; }

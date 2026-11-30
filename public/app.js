@@ -719,16 +719,35 @@ async function pickPaper(p) {
   burst(p.g.position.clone());
   navigator.vibrate?.([30, 40, 60]);
 
-  reveal(r.target);
+  reveal(r.target, r.wants);
+  fitPaperAbovePanel(p);
 }
 
-function reveal(target) {
+// Slide/shrink the open paper into the space between the title badge and the panel.
+function fitPaperAbovePanel(p) {
+  const top = 80, bottom = panel.getBoundingClientRect().top - 12;
+  const freeH = Math.max(80, bottom - top);
+  const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  // distance at which the paper fills ~90% of the free height, but never wider than 85% of the screen
+  const dH = (PD * innerHeight) / (2 * tanH * freeH * 0.9);
+  const dW = (PW * 2) / (0.85 * 2 * tanH * camera.aspect);
+  const d = Math.max(dH, dW);
+  const ndcY = 1 - ((top + bottom) / 2 / innerHeight) * 2;
+  const fwd = camera.getWorldDirection(new THREE.Vector3());
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+  const to = camera.position.clone().addScaledVector(fwd, d).addScaledVector(up, ndcY * d * tanH);
+  const from = p.g.position.clone();
+  tween(0.5, (t) => p.g.position.lerpVectors(from, to, ease(t)));
+}
+
+function reveal(target, wants) {
   const { names, drawn } = state.data;
   const link = new URL(`s/${encodeURIComponent(state.me)}`, location.href).href;
   const text = `🎩 I just pulled a name from the hat! ${drawn.length} of ${names.length} done. Your turn 👉 ${link}`;
   showPanel(`
     <p style="margin:0">You pulled…</p>
     <div class="big">${esc(target)}</div>
+    ${wants ? `<div class="wants"><b>🎁 On their list</b>${esc(wants)}</div>` : ""}
     <p>🤫 Keep it secret!</p>
     <div class="stack">
       <a class="btn green" id="wa" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">

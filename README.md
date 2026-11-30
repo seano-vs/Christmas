@@ -7,14 +7,14 @@ A tiny 3D "pull a name out of a hat" game, run as a single Cloudflare Worker.
 3. Tap a paper. It flies out and unfolds to show your name.
 4. Tap **Tell the group on WhatsApp**.
 
-Nobody can pull themselves, each name gets pulled once, and each person gets one pull. On the first pull the hat secretly arranges everyone into one random loop (A→B→C→…→A), so the last person is never stuck with only their own name.
+Nobody can pull themselves or their partner, each name gets pulled once, and each person gets one pull. On the first pull the hat secretly arranges everyone into one random loop (A→B→C→…→A) with no partners side by side, so the last person is never stuck with an impossible name. The reveal also shows that person's wishlist.
 
 ## Setup
 
 ```bash
 npm install
 npx wrangler login
-# edit NAMES (and TITLE) in wrangler.toml
+# edit people.json (names, partners, wishlists) and TITLE in wrangler.toml
 npm run deploy
 ```
 
@@ -22,7 +22,7 @@ It's served at **seance.sh/xmas**. The routes live in `wrangler.toml`, so every 
 
 That's all. State lives in one SQLite-backed **Durable Object**, which works on the free plan. There's nothing to create in the dashboard, and every pull is atomic, so two phones can never take the same paper.
 
-> ⚠️ If you change `NAMES` after people have started pulling, the hat starts over.
+> ⚠️ If you change any names or partners in `people.json` after people have started pulling, the hat starts over. Editing only a wishlist is safe.
 
 Local dev: `npm run dev`, then open http://localhost:8787.
 
