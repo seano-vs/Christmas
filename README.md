@@ -24,6 +24,8 @@ That's all. State lives in one SQLite-backed **Durable Object**, which works on 
 
 > ⚠️ If you change any names or partners in `people.json` after people have started pulling, the hat starts over. Editing only a wishlist is safe.
 
+Deploys: Cloudflare Workers Builds deploys every push to `main`. Keep builds for non-production branches **off**: preview builds of this Worker fail, and they would share the live hat's Durable Object anyway.
+
 Local dev: `npm run dev`, then open http://localhost:8787.
 
 ### Resetting the hat
