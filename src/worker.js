@@ -11,8 +11,8 @@ import PEOPLE from "../people.json";
 // is pulled exactly once.
 // ---------------------------------------------------------------------------
 export class Hat extends DurableObject {
-  async load({ names, partner }) {
-    const sig = names.map((n) => `${n}>${partner[n] || ""}`).join("\u0001");
+  async load({ names, partner, round }) {
+    const sig = `${round}|` + names.map((n) => `${n}>${partner[n] || ""}`).join("\u0001");
     let s = await this.ctx.storage.get("state");
     if (!s || s.sig !== sig) {
       // First run, or the list of names was edited: start a fresh hat.
@@ -84,7 +84,8 @@ function config(env) {
     if (p.partner) partner[p.name.trim()] = p.partner.trim();
     wants[p.name.trim()] = (p.wants || "").trim();
   }
-  return { names, partner, wants, title: env.TITLE || "The Hat" };
+  // Bump "round" in people.json to empty the hat and start over.
+  return { names, partner, wants, round: PEOPLE.round ?? 1, title: env.TITLE || "The Hat" };
 }
 
 export default {

@@ -26,12 +26,11 @@ That's all. State lives in one SQLite-backed **Durable Object**, which works on 
 
 Local dev: `npm run dev`, then open http://localhost:8787.
 
-### Resetting the hat (optional)
+### Resetting the hat
 
-```bash
-npx wrangler secret put ADMIN_KEY      # choose any password
-curl -X POST https://<your-worker>/api/reset -H "x-admin-key: <password>"
-```
+Bump `"round"` at the top of `people.json` (1 → 2, and so on) and push. Every draw is wiped, and the next visit to the site starts a fresh hat with a new secret loop. Phones that drew before forget their old paper automatically.
+
+Changing a name or partner also resets the hat. Changing only a wishlist doesn't.
 
 ## WhatsApp
 
